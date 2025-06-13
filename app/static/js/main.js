@@ -7,6 +7,8 @@ const status = document.getElementById('status');
 const prompt = document.getElementById('prompt');
 const uploadAndNextBtn = document.getElementById('uploadAndNext');
 const takePhotoBtn = document.getElementById('takePhoto');
+const addPhotoBtn = document.getElementById('addPhoto');
+const fileInput = document.getElementById('fileInput');
 let capturedPhotos = [];
 let stream = null;
 
@@ -91,6 +93,28 @@ takePhotoBtn.addEventListener('click', () => {
     capturedPhotos.push(imageData);
     updateThumbnails();
     updatePhotoCount();
+});
+
+// Handle manual photo uploads
+addPhotoBtn.addEventListener('click', () => {
+    fileInput.click();
+});
+
+fileInput.addEventListener('change', (event) => {
+    const files = event.target.files;
+    if (files.length > 0) {
+        for (const file of files) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                capturedPhotos.push(e.target.result);
+                updateThumbnails();
+                updatePhotoCount();
+            };
+            reader.readAsDataURL(file);
+        }
+        // Reset file input to allow re-uploading the same file
+        event.target.value = null;
+    }
 });
 
 // Upload and process photos
