@@ -30,7 +30,7 @@ class Config:
     5. Shipping costs and platform fees
     6. Any unique features or collectible value
 
-    Based on these factors, determine a price that facilitates a fast transaction.
+    Based on these factors, determine a price that facilitates a fast transaction. Make sure this is in Australian Dollars (AUD).
 
     Then, return your entire output in JSON format exactly matching this schema:
     {
