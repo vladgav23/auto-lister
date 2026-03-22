@@ -4,13 +4,19 @@ import pillow_heif
 import os
 import io
 import base64
+import time
 from pathlib import Path
-from openai import OpenAI
+from openai import OpenAI, RateLimitError
 from dotenv import load_dotenv
 import logging
 from app.config import Config
 
 logger = logging.getLogger(__name__)
+
+
+class QuotaExceededError(Exception):
+    """Raised when OpenAI API quota/rate limit is exceeded after retries."""
+    pass
 
 
 class ListingMetadata(BaseModel):
@@ -97,7 +103,7 @@ class Listing:
 
         return images
 
-    def get_metadata(self):
+    def get_metadata(self, max_retries=3):
         logger.debug("Getting metadata from OpenAI")
         messages = [
             {"role": "system", "content": Config.PRICING_ANALYST_PROMPT},
@@ -107,16 +113,27 @@ class Listing:
             ]}
         ]
 
-        logger.debug("Sending request to OpenAI")
-        completion = self.client.beta.chat.completions.parse(
-            model="gpt-4o-mini",
-            messages=messages,
-            response_format=ListingMetadata,
-            temperature=0
-        )
-        logger.debug("Received response from OpenAI")
-
-        return completion.choices[0].message.parsed
+        for attempt in range(max_retries):
+            try:
+                logger.debug(f"Sending request to OpenAI (attempt {attempt + 1}/{max_retries})")
+                completion = self.client.beta.chat.completions.parse(
+                    model="gpt-4o-mini",
+                    messages=messages,
+                    response_format=ListingMetadata,
+                    temperature=0
+                )
+                logger.debug("Received response from OpenAI")
+                return completion.choices[0].message.parsed
+            except RateLimitError as e:
+                if attempt < max_retries - 1:
+                    wait_time = 2 ** (attempt + 1)  # 2s, 4s, 8s
+                    logger.warning(f"Rate limited by OpenAI (429). Retrying in {wait_time}s... (attempt {attempt + 1}/{max_retries})")
+                    time.sleep(wait_time)
+                else:
+                    logger.error("OpenAI rate limit exceeded after all retries")
+                    raise QuotaExceededError(
+                        "OpenAI API quota exceeded. Please check your plan and billing at https://platform.openai.com/settings/organization/billing"
+                    ) from e
 
 
 if __name__ == "__main__":

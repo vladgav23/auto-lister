@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request, render_template, Response
 from functools import wraps
 from ..config import Config
+from ..list import QuotaExceededError
 from ..services.image_service import ImageService
 from ..utils.logger import setup_logger
 
@@ -63,6 +64,12 @@ def generate_metadata():
             'cropped_images': cropped_images
         })
 
+    except QuotaExceededError as e:
+        logger.error(f"OpenAI quota exceeded: {str(e)}")
+        return jsonify({
+            'success': False,
+            'message': str(e)
+        }), 429
     except Exception as e:
         logger.error(f"Error generating metadata: {str(e)}", exc_info=True)
         return jsonify({
